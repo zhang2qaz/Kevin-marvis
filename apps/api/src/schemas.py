@@ -23,6 +23,27 @@ class ApiResponse(BaseModel):
     meta: ResponseMeta
 
 
+class CommandRequest(BaseModel):
+    command: str
+    source: str = "api"
+    user_id: str = "kevin"
+
+
+class ReportGenerateRequest(BaseModel):
+    type: str = "daily"
+
+
+class ConfirmRequest(BaseModel):
+    confirmation_id: str
+    code: str
+
+
+class MemoryEventRequest(BaseModel):
+    event_type: str
+    title: str
+    description: str | None = None
+
+
 def create_response_meta() -> ResponseMeta:
     return ResponseMeta(
         request_id=str(uuid4()),
@@ -45,4 +66,3 @@ def error_response(
         error=ErrorBody(code=code, message=message, details=details or {}),
         meta=create_response_meta(),
     )
-

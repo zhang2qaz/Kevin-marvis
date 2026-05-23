@@ -20,14 +20,34 @@
 14. Session 1 must export or document `/openapi.json`.
 15. Every session must include an acceptance script or clear acceptance commands.
 16. Every session must pass `pytest` before commit.
+17. Session 1 command parsing is rule-based; LLM remains an optional enhancement only.
+18. Session 1 high-risk execution remains dry-run even after confirmation.
+19. Session 2 frontend must use `/openapi.json` as the field contract and must not guess response fields.
+
+## Session 1 Implemented API
+
+- `GET /api/health`
+- `GET /api/home/status`
+- `GET /api/devices`
+- `GET /api/network/status`
+- `GET /api/network/devices`
+- `GET /api/environment/current`
+- `POST /api/command`
+- `POST /api/reports/generate`
+- `GET /api/reports`
+- `POST /api/confirm`
+- `GET /api/logs`
+- `GET /api/settings`
+- `GET /api/home/timeline`
+- `POST /api/memory/event`
+- `GET /api/lab/product-opportunities`
 
 ## Session Plan
 
 | Session | Input | Output | Acceptance |
 | --- | --- | --- | --- |
 | Session 0 | Empty or existing repository | Runnable backend foundation with health, settings, database schema, mock data, safety checks, docs, and tests | `pytest` passes and `/api/health` returns healthy mock status |
-| Session 1 | Session 0 artifact | Backend vertical slice with `/api/command`, `/api/home/status`, `/api/devices`, `/api/network/status`, `/api/environment/current`, `/api/reports/generate`, `/api/confirm`, and `/api/logs`; summaries are rule-based templates, not LLM-dependent | Acceptance script covers `GET /api/health`, `GET /api/home/status`, `POST /api/command {"command":"家里现在怎么样"}`, `POST /api/command {"command":"重启路由器"}`, and `POST /api/reports/generate {"type":"daily"}` |
+| Session 1 | Session 0 artifact | Backend vertical slice with command, home status, devices, network, environment, reports, confirmation, logs, settings, timeline, memory event, and lab opportunities APIs; summaries are rule-based templates, not LLM-dependent | Acceptance script covers `GET /api/health`, `GET /api/home/status`, `POST /api/command {"command":"家里现在怎么样"}`, `POST /api/command {"command":"重启路由器"}`, `POST /api/reports/generate {"type":"daily"}`, `POST /api/confirm`, and `GET /api/logs` |
 | Session 2 | Session 1 artifact plus FastAPI `/openapi.json` | Frontend MVP with Command Center, Home Status, and Network Ops pages | Frontend displays mock home status, sends commands, and shows confirmation codes using schema-derived fields |
 | Session 3a | Session 2 artifact | Home Assistant real adapter and Xiaomi entity mapping | Mock mode remains available; without Home Assistant the app still runs, and with a token it can read entities |
 | Session 3b | Session 3a artifact | External entry and deployment stubs: WeCom/webhook stub, voice stub, launchd, Tailscale/Cloudflare docs | WeChat and voice paths are disabled when unconfigured and never pretend to be available |
-

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from sqlalchemy.engine import make_url
-from sqlmodel import SQLModel, create_engine
+from sqlmodel import SQLModel, Session, create_engine
 
 from . import models  # noqa: F401
 from .settings import get_settings
@@ -32,3 +32,9 @@ def init_db(database_url: str | None = None):
     engine = get_engine(resolved_url)
     SQLModel.metadata.create_all(engine)
     return engine
+
+
+def get_session():
+    engine = get_engine()
+    with Session(engine) as session:
+        yield session

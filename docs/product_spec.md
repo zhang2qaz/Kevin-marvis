@@ -19,7 +19,8 @@ Kevin Home AI OS is a long-memory home AI operating system lab prototype. It is 
 
 The first product slice should answer basic home status questions, show mock device and environment state, classify risky commands, and require confirmation for high-risk operations.
 
+Session 1 implements that slice with mock-only data, rule-based command parsing, template reports, command logs, and dry-run confirmation for high-risk operations.
+
 ## Future Product Direction
 
 The home lab should become a demo-ready reference for intelligent home renovation products, combining memory, operations, safety, device context, and explainable household reports.
-
