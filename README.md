@@ -33,18 +33,27 @@ Kevin Home AI OS 是一个家庭长期 AI 操作系统实验室原型，不是�
 - API client for the Session 1 unified response contract
 - High-risk confirmation card with dry-run confirmation flow
 
+## Session 3a 已实现
+
+- Home Assistant real read-only adapter
+- `GET /api/` and `GET /api/states` read-only access through Home Assistant REST API
+- Xiaomi / Mi Home / Aqara possible entity mapping
+- Mock fallback when Home Assistant is disabled, unconfigured, or unreachable
+- Home Status frontend card for Home Assistant mode/reachability/entity count
+- Device cards can display `source`, `entity_id`, `mapped_capabilities`, `source_brand`, and `mapping_confidence`
+
 ## 当前没有实现
 
-- real Home Assistant
-- Xiaomi real integration
 - WeChat
 - Xiaoai
+- Home Assistant write/service calls
+- Xiaomi private API integration
 - router control
 - LLM summary
 - login / permissions system
 - production deployment
 
-Session 2 仍不接真实设备、不调用 LLM、不执行真实路由器控制。高风险动作只生成确认码并保持 dry-run。
+Session 3a 只读取 Home Assistant state，不调用 service，不执行任何真实设备写操作。
 
 ## Session 1 API
 
@@ -142,6 +151,47 @@ FastAPI 自动提供 `http://127.0.0.1:8765/openapi.json`。Session 2 前端开�
 
 `confirmation_code_for_dev_only` 只用于本地开发验收。生产环境不能明文返回确认码。
 
-## 下一轮 Session 3a
+## 下一轮 Session 3b
 
-Session 3a 做 Home Assistant real adapter + Xiaomi entity mapping。mock mode 必须继续可用，没有真实 Home Assistant 时系统仍要能启动和展示。
+Session 3b 做外部入口与部署 stub：WeCom/webhook stub、voice stub、launchd、Tailscale/Cloudflare 文档。微信和语音未配置时必须 disabled，不得假装可用。
+
+## Home Assistant Read-only Mode
+
+创建本地 `.env`，不要提交：
+
+```bash
+cd /Users/kevinzhang/Kevin-marvis
+cp .env.example .env
+```
+
+修改本地 `.env`：
+
+```bash
+HOME_ASSISTANT_MOCK=false
+HOME_ASSISTANT_URL=http://<HA_IP>:8123
+HOME_ASSISTANT_TOKEN=<your_long_lived_access_token>
+```
+
+启动后端：
+
+```bash
+cd apps/api
+source .venv/bin/activate
+python -m uvicorn src.main:app --host 127.0.0.1 --port 8765
+```
+
+验证：
+
+```bash
+curl http://127.0.0.1:8765/api/home-assistant/status
+curl http://127.0.0.1:8765/api/home-assistant/entities
+curl http://127.0.0.1:8765/api/home-assistant/mapped-devices
+```
+
+安全说明：token 只放本地 `.env`，不写入 git，不发给外部服务，不打印到日志。如果 token 泄漏，立刻在 Home Assistant 中撤销并重建。
+
+Session 3a 新增 API：
+
+- `GET /api/home-assistant/status`
+- `GET /api/home-assistant/entities`
+- `GET /api/home-assistant/mapped-devices`

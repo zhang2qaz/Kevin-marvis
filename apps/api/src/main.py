@@ -8,6 +8,7 @@ from sqlmodel import Session
 from .command_parser import ParsedCommand, parse_command
 from .confirmation import confirm_code, create_confirmation
 from .database import get_session, init_db
+from .entity_mapper import extract_environment_readings, map_ha_entities_to_devices
 from .home_status import (
     build_home_summary_text,
     get_environment_current,
@@ -15,6 +16,7 @@ from .home_status import (
     get_network_devices,
     get_network_status,
 )
+from .home_assistant import get_home_assistant_client
 from .logs import list_command_logs
 from .mock_data import get_mock_devices
 from .models import CommandLog, HomeEvent
@@ -71,6 +73,200 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _fallback_mock_devices_payload(warning: str | None = None) -> dict[str, object]:
+    items = get_mock_devices()
+    payload: dict[str, object] = {
+        "mode": "mock" if warning is None else "fallback_mock",
+        "items": items,
+        "total": len(items),
+    }
+    if warning:
+        payload["warning"] = warning
+    return payload
+
+
+def _home_assistant_entities_payload() -> dict[str, object]:
+    client = get_home_assistant_client()
+    if client.mock_enabled:
+        return {
+            "mode": "mock",
+            "entity_count": 0,
+            "items": [],
+            "message": "当前是 Mock Home Lab 模式，未读取 Home Assistant entities。",
+        }
+
+    status = client.get_status()
+    if status["mode"] != "real_readonly":
+        return {
+            "mode": "fallback_mock",
+            "entity_count": 0,
+            "items": [],
+            "warning": status.get("last_error") or "Home Assistant 不可达，已回退 mock mode。",
+        }
+
+    states = client.get_states()
+    normalized_states = [_normalize_home_assistant_entity(entity) for entity in states]
+    return {
+        "mode": "real_readonly",
+        "entity_count": len(normalized_states),
+        "items": normalized_states,
+    }
+
+
+def _normalize_home_assistant_entity(entity: dict[str, object]) -> dict[str, object]:
+    entity_id = str(entity.get("entity_id", ""))
+    attributes = entity.get("attributes") if isinstance(entity.get("attributes"), dict) else {}
+    domain = entity_id.split(".", 1)[0] if "." in entity_id else ""
+    return {
+        **entity,
+        "domain": domain,
+        "friendly_name": attributes.get("friendly_name") if isinstance(attributes, dict) else None,
+        "source": "home_assistant",
+    }
+
+
+def _mapped_home_assistant_devices_payload() -> dict[str, object]:
+    entities_payload = _home_assistant_entities_payload()
+    mode = str(entities_payload["mode"])
+    if mode != "real_readonly":
+        return {
+            "mode": mode,
+            "device_count": 0,
+            "items": [],
+            "warning": entities_payload.get("warning") or entities_payload.get("message"),
+        }
+
+    entities = entities_payload.get("items")
+    mapped = map_ha_entities_to_devices(entities if isinstance(entities, list) else [])
+    return {
+        "mode": "real_readonly",
+        "device_count": len(mapped),
+        "items": mapped,
+    }
+
+
+def _current_devices_payload() -> dict[str, object]:
+    settings = get_settings()
+    if settings.home_assistant_mock:
+        return _fallback_mock_devices_payload()
+
+    mapped_payload = _mapped_home_assistant_devices_payload()
+    mapped_items = mapped_payload.get("items")
+    if mapped_payload["mode"] == "real_readonly" and isinstance(mapped_items, list) and mapped_items:
+        return {
+            "mode": "real_readonly",
+            "items": mapped_items,
+            "total": len(mapped_items),
+            "source": "home_assistant",
+        }
+
+    return _fallback_mock_devices_payload(
+        str(mapped_payload.get("warning") or "Home Assistant 映射为空，已回退 mock devices。")
+    )
+
+
+def _environment_from_devices_payload(
+    devices_payload: dict[str, object],
+    fallback_to_mock_when_empty: bool = False,
+) -> dict[str, object]:
+    if devices_payload.get("mode") != "real_readonly":
+        environment = get_environment_current()
+        if devices_payload.get("warning"):
+            environment = {**environment, "mode": "fallback_mock", "warning": devices_payload["warning"]}
+        return environment
+
+    items = devices_payload.get("items")
+    devices = items if isinstance(items, list) else []
+    readings = extract_environment_readings(devices)
+    rooms = [
+        {
+            "room": reading["room"],
+            "temperature": reading.get("temperature"),
+            "humidity": reading.get("humidity"),
+            "comfort_score": 80 if reading.get("temperature") is not None else None,
+            "status": "observed",
+            "source_device_id": reading.get("source_device_id"),
+            "confidence": reading.get("confidence"),
+        }
+        for reading in readings
+    ]
+    recommendations = (
+        ["已从 Home Assistant 只读 entities 提取环境数据。"]
+        if rooms
+        else ["未检测到温湿度实体，请检查 Home Assistant entity 命名或 device_class。"]
+    )
+    if not rooms and fallback_to_mock_when_empty:
+        fallback = get_environment_current()
+        return {
+            **fallback,
+            "mode": "fallback_mock",
+            "warning": "Home Assistant 未检测到温湿度实体，已回退 mock environment。",
+        }
+    return {
+        "mode": "real_readonly",
+        "rooms": rooms,
+        "overall_comfort_score": 80 if rooms else None,
+        "recommendations": recommendations,
+    }
+
+
+def _home_status_from_devices_payload(devices_payload: dict[str, object]) -> dict[str, object]:
+    if devices_payload.get("mode") != "real_readonly":
+        status = get_home_status()
+        if devices_payload.get("warning"):
+            status = {**status, "mode": "fallback_mock", "warning": devices_payload["warning"]}
+        else:
+            status = {**status, "mode": "mock"}
+        return status
+
+    items = devices_payload.get("items")
+    devices = items if isinstance(items, list) else []
+    environment = _environment_from_devices_payload(devices_payload)
+    online = sum(
+        1
+        for device in devices
+        if str(device.get("state", "")).lower() not in {"unavailable", "unknown"}
+    )
+    network = get_network_status()
+    headline = (
+        f"Home Assistant 只读接入已启用，当前映射 {len(devices)} 个家庭相关实体。"
+    )
+    recommendations = [
+        "当前仅使用 Home Assistant 只读状态，不执行任何 service 调用。",
+        "后续可根据 entity_id 继续优化房间和设备能力映射。",
+    ]
+    if not environment.get("rooms"):
+        recommendations.append("未检测到温湿度实体。")
+
+    return {
+        "mode": "real_readonly",
+        "household_summary": {
+            "status": "stable",
+            "headline": headline,
+            "updated_at": _now_iso(),
+        },
+        "devices": {
+            "total": len(devices),
+            "online": online,
+            "offline": len(devices) - online,
+            "items": devices,
+        },
+        "network": {
+            "router_name": network["router_name"],
+            "gateway_ip": network["gateway_ip"],
+            "status": network["status"],
+            "readonly": network["readonly"],
+            "unknown_devices": network["unknown_device_count"],
+        },
+        "environment": {
+            "rooms": environment.get("rooms", []),
+            "overall_comfort_score": environment.get("overall_comfort_score"),
+        },
+        "anomalies": [],
+        "recommendations": recommendations,
+    }
+
+
 def _record_command_log(
     session: Session,
     request: CommandRequest,
@@ -102,10 +298,12 @@ def _unknown_command_text() -> str:
 
 
 def _handle_read_or_low_risk_command(parsed: ParsedCommand) -> dict[str, object]:
-    status = get_home_status()
-    environment = get_environment_current()
+    devices_payload = _current_devices_payload()
+    status = _home_status_from_devices_payload(devices_payload)
+    environment = _environment_from_devices_payload(devices_payload)
     network = get_network_status()
-    room = environment["rooms"][0]
+    rooms = environment.get("rooms") if isinstance(environment.get("rooms"), list) else []
+    room = rooms[0] if rooms else {"room": "未检测到环境实体", "temperature": "暂无数据", "humidity": "暂无数据", "comfort_score": "暂无数据"}
 
     response_map = {
         "home_status": build_home_summary_text(),
@@ -203,12 +401,12 @@ def run_command(
 
 @app.get("/api/home/status", response_model=ApiResponse)
 def home_status() -> ApiResponse:
-    return success_response(get_home_status())
+    return success_response(_home_status_from_devices_payload(_current_devices_payload()))
 
 
 @app.get("/api/devices", response_model=ApiResponse)
 def devices() -> ApiResponse:
-    return success_response({"items": get_mock_devices(), "total": len(get_mock_devices())})
+    return success_response(_current_devices_payload())
 
 
 @app.get("/api/network/status", response_model=ApiResponse)
@@ -224,7 +422,27 @@ def network_devices() -> ApiResponse:
 
 @app.get("/api/environment/current", response_model=ApiResponse)
 def environment_current() -> ApiResponse:
-    return success_response(get_environment_current())
+    return success_response(
+        _environment_from_devices_payload(
+            _current_devices_payload(),
+            fallback_to_mock_when_empty=True,
+        )
+    )
+
+
+@app.get("/api/home-assistant/status", response_model=ApiResponse)
+def home_assistant_status() -> ApiResponse:
+    return success_response(get_home_assistant_client().get_status())
+
+
+@app.get("/api/home-assistant/entities", response_model=ApiResponse)
+def home_assistant_entities() -> ApiResponse:
+    return success_response(_home_assistant_entities_payload())
+
+
+@app.get("/api/home-assistant/mapped-devices", response_model=ApiResponse)
+def home_assistant_mapped_devices() -> ApiResponse:
+    return success_response(_mapped_home_assistant_devices_payload())
 
 
 @app.post("/api/reports/generate", response_model=ApiResponse)
@@ -278,7 +496,12 @@ def settings_summary() -> ApiResponse:
             "app_name": settings.app_name,
             "app_env": settings.app_env,
             "app_version": settings.app_version,
+            "home_assistant_configured": bool(
+                settings.home_assistant_url and settings.home_assistant_token and not settings.home_assistant_mock
+            ),
             "home_assistant_mock": settings.home_assistant_mock,
+            "home_assistant_url_present": bool(settings.home_assistant_url),
+            "home_assistant_token_present": bool(settings.home_assistant_token),
             "router_type": settings.router_type,
             "router_readonly": settings.router_readonly,
             "lan_cidr": settings.lan_cidr,

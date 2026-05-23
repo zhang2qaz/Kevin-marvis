@@ -37,6 +37,23 @@ export function DeviceCard({ device }: DeviceCardProps) {
         <span>{domain}</span>
         <span>{device.id}</span>
       </div>
+      {"source" in device && device.source ? (
+        <div className="device-source-grid">
+          <span>source: {device.source}</span>
+          {device.entity_id ? <span>entity: {device.entity_id}</span> : null}
+          {device.source_brand ? <span>brand: {device.source_brand}</span> : null}
+          {typeof device.mapping_confidence === "number" ? (
+            <span>confidence: {device.mapping_confidence}</span>
+          ) : null}
+        </div>
+      ) : null}
+      {"mapped_capabilities" in device && device.mapped_capabilities?.length ? (
+        <div className="capability-row">
+          {device.mapped_capabilities.map((capability) => (
+            <span key={capability}>{capability}</span>
+          ))}
+        </div>
+      ) : null}
       <dl>
         {attributeEntries(device).map(([key, value]) => (
           <div key={key}>
@@ -48,4 +65,3 @@ export function DeviceCard({ device }: DeviceCardProps) {
     </section>
   );
 }
-

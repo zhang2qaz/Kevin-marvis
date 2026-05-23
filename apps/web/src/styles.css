@@ -310,12 +310,49 @@ button:disabled {
 
 .response-meta,
 .device-meta,
+.device-source-grid,
 .summary-strip {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   color: var(--text-muted);
   font-size: 13px;
+}
+
+.device-source-grid {
+  margin-top: 10px;
+}
+
+.capability-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.capability-row span {
+  border-radius: 999px;
+  background: #eef3fb;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+}
+
+.ha-status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ha-status-grid span {
+  min-height: 42px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: #26312f;
 }
 
 .response-text {
@@ -532,7 +569,8 @@ pre {
   }
 
   .metrics-grid,
-  .device-grid {
+  .device-grid,
+  .ha-status-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -552,7 +590,8 @@ pre {
 
   .metrics-grid,
   .device-grid,
-  .confirmation-grid {
+  .confirmation-grid,
+  .ha-status-grid {
     grid-template-columns: 1fr;
   }
 
@@ -560,4 +599,3 @@ pre {
     grid-template-columns: 1fr;
   }
 }
-

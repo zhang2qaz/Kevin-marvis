@@ -30,6 +30,12 @@ export interface Device {
   room: string;
   domain: string;
   state: string;
+  source?: string;
+  source_brand?: string;
+  entity_id?: string;
+  last_changed?: string;
+  mapped_capabilities?: string[];
+  mapping_confidence?: number;
   attributes: Record<string, unknown>;
 }
 
@@ -177,5 +183,43 @@ export interface SettingsSummary {
   llm_summary_enabled: boolean;
   high_risk_actions_enabled: boolean;
   confirmation_required: boolean;
+  home_assistant_configured?: boolean;
+  home_assistant_url_present?: boolean;
+  home_assistant_token_present?: boolean;
 }
 
+export interface HomeAssistantStatusData {
+  configured: boolean;
+  mock_enabled: boolean;
+  reachable: boolean;
+  mode: "mock" | "real_readonly" | "fallback_mock" | string;
+  base_url?: string;
+  entity_count: number;
+  last_error?: string | null;
+}
+
+export interface HomeAssistantEntity {
+  entity_id: string;
+  domain?: string;
+  state: string;
+  friendly_name?: string;
+  attributes?: Record<string, unknown>;
+  last_changed?: string;
+  last_updated?: string;
+  source?: "home_assistant" | string;
+}
+
+export interface HomeAssistantEntitiesData {
+  mode: "mock" | "real_readonly" | "fallback_mock" | string;
+  entity_count: number;
+  items: HomeAssistantEntity[];
+  message?: string;
+  warning?: string;
+}
+
+export interface HomeAssistantMappedDevicesData {
+  mode: "mock" | "real_readonly" | "fallback_mock" | string;
+  device_count: number;
+  items: Device[];
+  warning?: string;
+}

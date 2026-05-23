@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { ApiClientError, getDevices, getEnvironmentCurrent, getHomeStatus } from "../api/client";
+import {
+  ApiClientError,
+  getDevices,
+  getEnvironmentCurrent,
+  getHomeAssistantStatus,
+  getHomeStatus,
+} from "../api/client";
 import type {
   ApiError,
   Device,
   EnvironmentCurrentData,
   EnvironmentRoom,
+  HomeAssistantStatusData,
   HomeStatusData,
 } from "../api/types";
 import { DeviceCard } from "../components/DeviceCard";
@@ -33,6 +40,8 @@ function findChildRoom(environment?: EnvironmentCurrentData | null): Environment
 
 export function HomeStatus() {
   const [status, setStatus] = useState<HomeStatusData | null>(null);
+  const [haStatus, setHaStatus] = useState<HomeAssistantStatusData | null>(null);
+  const [haError, setHaError] = useState<ApiError | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
   const [environment, setEnvironment] = useState<EnvironmentCurrentData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -54,6 +63,13 @@ export function HomeStatus() {
       setError(toApiError(err));
     } finally {
       setLoading(false);
+    }
+
+    try {
+      setHaStatus(await getHomeAssistantStatus());
+      setHaError(null);
+    } catch (err) {
+      setHaError(toApiError(err));
     }
   }
 
@@ -82,6 +98,28 @@ export function HomeStatus() {
           <span>status: {status?.household_summary?.status || "暂无数据"}</span>
           <span>updated_at: {status?.household_summary?.updated_at || "暂无数据"}</span>
         </div>
+      </section>
+
+      <section className="panel">
+        <div className="section-heading">
+          <div>
+            <h2>Home Assistant</h2>
+            <p>
+              {haStatus?.mode === "real_readonly"
+                ? "Home Assistant 只读接入已启用"
+                : "当前仍在 Mock Home Lab 模式"}
+            </p>
+          </div>
+          <span className="state-pill">{haStatus?.mode || "mock"}</span>
+        </div>
+        <ErrorBanner error={haError} />
+        <div className="ha-status-grid">
+          <span>configured: {String(haStatus?.configured ?? false)}</span>
+          <span>reachable: {String(haStatus?.reachable ?? false)}</span>
+          <span>entity_count: {haStatus?.entity_count ?? 0}</span>
+          <span>base_url: {haStatus?.base_url || "暂无数据"}</span>
+        </div>
+        {haStatus?.last_error ? <p className="warning-text">{haStatus.last_error}</p> : null}
       </section>
 
       <section className="metrics-grid">

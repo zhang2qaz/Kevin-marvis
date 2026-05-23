@@ -28,6 +28,7 @@ class Settings(BaseSettings):
 
     home_assistant_mock: bool = True
     home_assistant_url: str = "http://homeassistant.local:8123"
+    home_assistant_token: str = ""
 
     router_type: str = "ax1600_stub"
     router_host: str = "192.168.31.1"
@@ -69,4 +70,3 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-

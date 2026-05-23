@@ -6,6 +6,9 @@ import type {
   DevicesData,
   EnvironmentCurrentData,
   HealthData,
+  HomeAssistantEntitiesData,
+  HomeAssistantMappedDevicesData,
+  HomeAssistantStatusData,
   HomeStatusData,
   LogsData,
   NetworkDevicesData,
@@ -103,4 +106,9 @@ export const generateReport = (type: string) =>
   apiPost<ReportResult>("/api/reports/generate", { type });
 export const getLogs = () => apiGet<LogsData>("/api/logs");
 export const getSettings = () => apiGet<SettingsSummary>("/api/settings");
-
+export const getHomeAssistantStatus = () =>
+  apiGet<HomeAssistantStatusData>("/api/home-assistant/status");
+export const getHomeAssistantEntities = () =>
+  apiGet<HomeAssistantEntitiesData>("/api/home-assistant/entities");
+export const getHomeAssistantMappedDevices = () =>
+  apiGet<HomeAssistantMappedDevicesData>("/api/home-assistant/mapped-devices");
