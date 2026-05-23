@@ -23,6 +23,10 @@
 17. Session 1 command parsing is rule-based; LLM remains an optional enhancement only.
 18. Session 1 high-risk execution remains dry-run even after confirmation.
 19. Session 2 frontend must use `/openapi.json` as the field contract and must not guess response fields.
+20. Session 2 frontend is limited to Command Center, Home Status, and Network Ops.
+21. Frontend pages must render defensively when backend fields are missing.
+22. New frontend pages require a stable backend API schema first.
+23. Command Center high-risk confirmation remains dry-run and must not execute real device control.
 
 ## Session 1 Implemented API
 
@@ -42,12 +46,20 @@
 - `POST /api/memory/event`
 - `GET /api/lab/product-opportunities`
 
+## Session 2 Implemented Frontend
+
+- `apps/web` is a Vite React TypeScript app.
+- Pages are limited to Command Center, Home Status, and Network Ops.
+- The API client supports the Session 1 unified response contract and displays API errors with code, message, and request id when present.
+- The frontend is aligned to `/openapi.json`, Session 1 actual responses, and backend schemas.
+- High-risk confirmation displays `confirmation_code_for_dev_only` only for local MVP validation; production must not expose confirmation codes in plaintext.
+
 ## Session Plan
 
 | Session | Input | Output | Acceptance |
 | --- | --- | --- | --- |
 | Session 0 | Empty or existing repository | Runnable backend foundation with health, settings, database schema, mock data, safety checks, docs, and tests | `pytest` passes and `/api/health` returns healthy mock status |
 | Session 1 | Session 0 artifact | Backend vertical slice with command, home status, devices, network, environment, reports, confirmation, logs, settings, timeline, memory event, and lab opportunities APIs; summaries are rule-based templates, not LLM-dependent | Acceptance script covers `GET /api/health`, `GET /api/home/status`, `POST /api/command {"command":"家里现在怎么样"}`, `POST /api/command {"command":"重启路由器"}`, `POST /api/reports/generate {"type":"daily"}`, `POST /api/confirm`, and `GET /api/logs` |
-| Session 2 | Session 1 artifact plus FastAPI `/openapi.json` | Frontend MVP with Command Center, Home Status, and Network Ops pages | Frontend displays mock home status, sends commands, and shows confirmation codes using schema-derived fields |
+| Session 2 | Session 1 artifact plus FastAPI `/openapi.json` | Frontend MVP with Command Center, Home Status, and Network Ops pages | Frontend displays mock home status, sends commands, shows dry-run confirmation codes, and displays network ops data using schema-derived fields |
 | Session 3a | Session 2 artifact | Home Assistant real adapter and Xiaomi entity mapping | Mock mode remains available; without Home Assistant the app still runs, and with a token it can read entities |
 | Session 3b | Session 3a artifact | External entry and deployment stubs: WeCom/webhook stub, voice stub, launchd, Tailscale/Cloudflare docs | WeChat and voice paths are disabled when unconfigured and never pretend to be available |

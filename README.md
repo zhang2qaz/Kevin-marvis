@@ -23,17 +23,28 @@ Kevin Home AI OS 是一个家庭长期 AI 操作系统实验室原型，不是�
 - Safe settings summary
 - Mock timeline, memory event, and product opportunities API
 
+## Session 2 已实现
+
+- Vite React TypeScript frontend MVP
+- Command Center
+- Home Status
+- Network Ops
+- Local-only CORS for `http://127.0.0.1:5173` and `http://localhost:5173`
+- API client for the Session 1 unified response contract
+- High-risk confirmation card with dry-run confirmation flow
+
 ## 当前没有实现
 
-- frontend
 - real Home Assistant
 - Xiaomi real integration
 - WeChat
 - Xiaoai
 - router control
 - LLM summary
+- login / permissions system
+- production deployment
 
-Session 1 仍不接真实设备、不调用 LLM、不执行真实路由器控制。高风险动作只生成确认码并保持 dry-run。
+Session 2 仍不接真实设备、不调用 LLM、不执行真实路由器控制。高风险动作只生成确认码并保持 dry-run。
 
 ## Session 1 API
 
@@ -55,6 +66,8 @@ Session 1 仍不接真实设备、不调用 LLM、不执行真实路由器控制
 
 ## 安装与启动
 
+后端：
+
 ```bash
 cd apps/api
 python -m venv .venv
@@ -63,11 +76,15 @@ pip install -e .
 python -m uvicorn src.main:app --host 127.0.0.1 --port 8765
 ```
 
-也可以从仓库根目录运行：
+前端：
 
 ```bash
-./scripts/start_api.sh
+cd apps/web
+npm install
+npm run dev
 ```
+
+前端访问地址：`http://127.0.0.1:5173`
 
 ## 测试
 
@@ -117,6 +134,14 @@ curl http://127.0.0.1:8765/api/logs
 
 FastAPI 自动提供 `http://127.0.0.1:8765/openapi.json`。Session 2 前端开发必须以 `/openapi.json` 为字段来源，不得自己猜 response 字段。
 
-## 下一轮 Session 2
+## Session 2 页面
 
-Session 2 做前端 MVP：Command Center、Home Status、Network Ops。字段必须来自 `/openapi.json` 或后端 schema。
+- Command Center：发送命令、生成家庭日报、显示高风险确认卡片、查看最近日志。
+- Home Status：展示家庭摘要、儿童房温湿度、舒适度、设备列表、建议和异常。
+- Network Ops：展示 AX1600 router stub、网关、只读状态、延迟、DNS、未知设备和 LAN mock devices。
+
+`confirmation_code_for_dev_only` 只用于本地开发验收。生产环境不能明文返回确认码。
+
+## 下一轮 Session 3a
+
+Session 3a 做 Home Assistant real adapter + Xiaomi entity mapping。mock mode 必须继续可用，没有真实 Home Assistant 时系统仍要能启动和展示。

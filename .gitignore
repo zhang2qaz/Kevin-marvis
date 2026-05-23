@@ -1,8 +1,10 @@
 .DS_Store
 .env
 .venv/
+node_modules/
 __pycache__/
 *.py[cod]
+*.tsbuildinfo
 .pytest_cache/
 .coverage
 htmlcov/
@@ -10,3 +12,6 @@ htmlcov/
 data/*.db
 data/*.db-*
 apps/api/data/
+apps/web/dist/
+apps/web/vite.config.js
+apps/web/vite.config.d.ts
